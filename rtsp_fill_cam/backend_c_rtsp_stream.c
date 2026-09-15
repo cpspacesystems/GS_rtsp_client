@@ -20,7 +20,7 @@ int main() {
     av_dict_set(&options, "rtsp_transport","udp",0);
     av_dict_set(&options, "buffer_size", "256",0);
 
-    //AVFormatContext *pFormatCtx = avformat_alloc_context();
+    AVFormatContext *pFormatCtx = avformat_alloc_context();
     if (avformat_open_input(&pFormatCtx, url, NULL, &options) != 0) {
         fprintf(stderr, "RTSP Stream could not be opened.\n");
         return -1;
@@ -39,12 +39,22 @@ int main() {
     //int read_data;
     TISM_MBIND(tism_create(&rtsp_shm, "cam_rtsp_shm", &rtsp_packet, sizeof(rtsp_packet)));
 
-    //assert(read_data == 0);
+    AVPacket read_data;
+    TISM_MBIND(tism_owned_read(&rtsp_shm,&read_data));
+
+    assert(sizeof(read_data) == 0);
 
     // main loop
     while (av_read_frame(pFormatCtx, &rtsp_packet) >= 0) {
         //tism code goes here
+        AVPacket temp;
         TISM_MBIND(tism_owned_write(&rtsp_shm, &rtsp_packet));
+        TISM_MBIND(tism_owned_read(&rtsp_shm,&temp));
+        // may fix later but check to ensure packet was read by size
+        // would need to check fuether if i can dir
+        assert(sizeof(temp) == sizeof(rtsp_packet));
+
+
         av_packet_unref(&rtsp_packet);
     }
 
